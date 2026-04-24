@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐧 Blubber Balance!</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', 'Arial Rounded MT Bold', Arial, sans-serif;
+    background: linear-gradient(180deg, #0a1628 0%, #0d2a4a 40%, #1a4a6e 70%, #2d7ab5 100%);
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  /* Stars */
+  .stars { position: fixed; top: 0; left: 0; width: 100%; height: 40%; pointer-events: none; z-index: 0; }
+  .star {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle 2s infinite alternate;
+  }
+  @keyframes twinkle { from { opacity: 0.3; } to { opacity: 1; } }
+
+  /* Snow ground */
+  .ground {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 120px;
+    background: linear-gradient(180deg, #e8f4fd 0%, #c8e8f8 100%);
+    border-radius: 80% 80% 0 0 / 40px 40px 0 0;
+    z-index: 1;
+  }
+  .ground::before {
+    content: '';
+    position: absolute;
+    top: -20px; left: -5%; width: 110%;
+    height: 40px;
+    background: #e8f4fd;
+    border-radius: 50%;
+  }
+
+  /* Main layout */
+  #app {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 20px 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  /* Title */
+  .title {
+    text-align: center;
+    color: white;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+  .title h1 {
+    font-size: clamp(28px, 6vw, 52px);
+    font-weight: 900;
+    letter-spacing: 1px;
+  }
+  .title p {
+    font-size: clamp(13px, 2.5vw, 18px);
+    opacity: 0.9;
+    margin-top: 4px;
+  }
+
+  /* Main simulation area */
+  .sim-area {
+    display: flex;
+    gap: 24px;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  /* Penguin zone */
+  .penguin-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Status panel */
+  .status-panel {
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 20px;
+    padding: 14px 20px;
+    color: white;
+    text-align: center;
+    min-width: 200px;
+  }
+  .status-panel .label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: 0.7;
+    margin-bottom: 4px;
+  }
+  .status-panel .value {
+    font-size: 22px;
+    font-weight: 900;
+  }
+  .status-panel .unit { font-size: 13px; opacity: 0.8; }
+
+  /* Blubber meter */
+  .blubber-meter-wrap {
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 20px;
+    padding: 14px 20px;
+    color: white;
+    text-align: center;
+    min-width: 200px;
+  }
+  .meter-label {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: 0.8;
+  }
+  .meter-bar-bg {
+    background: rgba(0,0,0,0.3);
+    border-radius: 20px;
+    height: 24px;
+    width: 160px;
+    margin: 0 auto 6px;
+    overflow: hidden;
+    border: 2px solid rgba(255,255,255,0.2);
+  }
+  .meter-bar {
+    height: 100%;
+    border-radius: 20px;
+    transition: width 0.4s cubic-bezier(0.34,1.56,0.64,1), background 0.4s;
+    background: linear-gradient(90deg, #74c0fc, #228be6);
+  }
+  .meter-emojis {
+    font-size: 22px;
+    letter-spacing: 4px;
+    line-height: 1.4;
+  }
+
+  /* Penguin SVG container */
+  .penguin-container {
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .penguin-container:hover { transform: scale(1.03); }
+
+  #penguin-svg {
+    width: clamp(160px, 22vw, 220px);
+    height: auto;
+    filter: drop-shadow(0 8px 20px rgba(0,0,0,0.5));
+    transition: filter 0.3s;
+  }
+
+  /* Drop zone overlay */
+  #drop-zone {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    border-radius: 50%;
+    border: 3px dashed transparent;
+    transition: border-color 0.2s, background 0.2s;
+    pointer-events: none;
+  }
+  #drop-zone.active {
+    border-color: rgba(255,220,50,0.8);
+    background: rgba(255,220,50,0.1);
+    animation: pulse-glow 0.8s infinite alternate;
+  }
+  @keyframes pulse-glow {
+    from { box-shadow: 0 0 0 0 rgba(255,220,50,0.4); }
+    to   { box-shadow: 0 0 0 16px rgba(255,220,50,0); }
+  }
+
+  /* Penguin name + speech bubble */
+  .penguin-name {
+    font-size: 20px;
+    font-weight: 900;
+    color: white;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  }
+
+  .speech-bubble {
+    background: white;
+    border-radius: 16px;
+    padding: 8px 14px;
+    font-size: clamp(12px, 2vw, 15px);
+    font-weight: 700;
+    color: #1a4a6e;
+    text-align: center;
+    max-width: 220px;
+    position: relative;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s;
+  }
+  .speech-bubble::after {
+    content: '';
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 10px solid transparent;
+    border-top-color: white;
+    border-bottom: 0;
+    margin-left: -10px;
+  }
+
+  /* Right panel */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: center;
+  }
+
+  /* Fish bucket */
+  .fish-bucket {
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 24px;
+    padding: 16px;
+    text-align: center;
+  }
+  .fish-bucket h3 {
+    color: white;
+    font-size: 14px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    opacity: 0.85;
+  }
+  .fish-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    max-width: 280px;
+  }
+
+  /* Fish draggable */
+  .fish-item {
+    width: 46px;
+    height: 46px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    cursor: grab;
+    transition: transform 0.15s, background 0.15s, opacity 0.2s;
+    border: 2px solid rgba(255,255,255,0.1);
+    position: relative;
+  }
+  .fish-item:hover {
+    transform: scale(1.15);
+    background: rgba(255,255,255,0.3);
+    border-color: rgba(255,220,50,0.6);
+  }
+  .fish-item:active { cursor: grabbing; }
+  .fish-item.used { opacity: 0.25; pointer-events: none; }
+  .fish-item.dragging { opacity: 0.4; }
+
+  /* Drag ghost */
+  #drag-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    font-size: 36px;
+    transform: translate(-50%, -50%) scale(1.3);
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+    display: none;
+  }
+
+  /* Counter below bucket */
+  .fish-counter {
+    color: rgba(255,255,255,0.8);
+    font-size: 13px;
+    font-weight: 700;
+    margin-top: 8px;
+  }
+
+  /* Info card */
+  .info-card {
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 20px;
+    padding: 14px 18px;
+    color: white;
+    max-width: 260px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .info-card h4 {
+    font-size: 14px;
+    font-weight: 900;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Action buttons */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn {
+    padding: 10px 20px;
+    border-radius: 50px;
+    border: none;
+    font-family: inherit;
+    font-weight: 900;
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
+  .btn:active { transform: translateY(0); }
+  .btn-reset {
+    background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+    color: white;
+  }
+  .btn-winter {
+    background: linear-gradient(135deg, #74c0fc, #228be6);
+    color: white;
+  }
+  .btn-winter:disabled {
+    background: linear-gradient(135deg, #aaa, #888);
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Result overlay */
+  #result-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(6px);
+  }
+  #result-overlay.show { display: flex; }
+
+  .result-card {
+    background: white;
+    border-radius: 32px;
+    padding: 36px 40px;
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    animation: pop-in 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes pop-in {
+    from { transform: scale(0.5); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  .result-emoji { font-size: 72px; line-height: 1.2; }
+  .result-title {
+    font-size: 28px;
+    font-weight: 900;
+    margin: 12px 0 8px;
+  }
+  .result-msg {
+    font-size: 16px;
+    color: #555;
+    line-height: 1.5;
+    margin-bottom: 20px;
+  }
+  .result-fact {
+    background: #f0f8ff;
+    border-radius: 16px;
+    padding: 12px 16px;
+    font-size: 14px;
+    color: #1a4a6e;
+    font-weight: 700;
+    margin-bottom: 20px;
+    border-left: 4px solid #228be6;
+  }
+
+  /* Float animation for penguin when happy */
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  .penguin-happy { animation: float 1.5s ease-in-out infinite; }
+
+  /* Snowflake particles */
+  .snowflake {
+    position: fixed;
+    color: white;
+    font-size: 1em;
+    pointer-events: none;
+    animation: fall linear forwards;
+    z-index: 0;
+  }
+  @keyframes fall {
+    0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(360deg); opacity: 0; }
+  }
+
+  /* Blubber layer visual on penguin (CSS tummy glow) */
+  .blubber-glow {
+    position: absolute;
+    bottom: 20%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,200,50,0.4) 0%, transparent 70%);
+    transition: width 0.4s, height 0.4s, opacity 0.4s;
+    pointer-events: none;
+  }
+
+  /* Floating fish animation */
+  @keyframes fish-fly {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0.3); opacity: 0; }
+  }
+  .fish-fly-anim {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9998;
+    font-size: 28px;
+    animation: fish-fly 0.6s ease-in forwards;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .sim-area { flex-direction: column; align-items: center; }
+    .right-panel { width: 100%; }
+    .fish-grid { grid-template-columns: repeat(5,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Stars background -->
+<div class="stars" id="stars-bg"></div>
+
+<!-- Ground -->
+<div class="ground"></div>
+
+<!-- Drag ghost -->
+<div id="drag-ghost">🐟</div>
+
+<!-- Result overlay -->
+<div id="result-overlay">
+  <div class="result-card">
+    <div class="result-emoji" id="result-emoji">🐧</div>
+    <div class="result-title" id="result-title">Great job!</div>
+    <div class="result-msg" id="result-msg"></div>
+    <div class="result-fact" id="result-fact"></div>
+    <button class="btn btn-reset" onclick="closeResult()" style="margin:0 auto;display:block;padding:12px 32px;font-size:16px;">
+      🔄 Try Again!
+    </button>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="app">
+
+  <div class="title">
+    <h1>🐧 Blubber Balance!</h1>
+    <p>Feed the penguin fish to build up blubber — enough to survive the whole winter! ❄️</p>
+  </div>
+
+  <div class="sim-area">
+
+    <!-- Penguin zone -->
+    <div class="penguin-zone">
+
+      <!-- Speech bubble -->
+      <div class="speech-bubble" id="speech-bubble">
+        Drag fish onto me to build my blubber! 🐟
+      </div>
+
+      <!-- Penguin drop target -->
+      <div class="penguin-container" id="penguin-drop-target"
+           ondragover="onDragOver(event)"
+           ondragleave="onDragLeave(event)"
+           ondrop="onDrop(event)">
+        <div id="drop-zone"></div>
+        <div class="blubber-glow" id="blubber-glow" style="width:0px;height:0px;opacity:0;"></div>
+        <svg id="penguin-svg" viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg">
+          <!-- Body -->
+          <ellipse cx="100" cy="160" rx="62" ry="78" fill="#1a1a2e"/>
+          <!-- Tummy (blubber changes color) -->
+          <ellipse id="tummy" cx="100" cy="168" rx="40" ry="56" fill="#f8f8f8"/>
+          <!-- Blubber layer (animated) -->
+          <ellipse id="blubber-layer" cx="100" cy="168" rx="0" ry="0" fill="rgba(255,200,50,0)" style="transition:all 0.5s"/>
+          <!-- Head -->
+          <ellipse cx="100" cy="88" rx="44" ry="44" fill="#1a1a2e"/>
+          <!-- Face white -->
+          <ellipse cx="100" cy="94" rx="28" ry="28" fill="#f8f8f8"/>
+          <!-- Eyes -->
+          <circle cx="90" cy="85" r="6" fill="white"/>
+          <circle cx="110" cy="85" r="6" fill="white"/>
+          <circle id="eye-l" cx="91" cy="85" r="3.5" fill="#111"/>
+          <circle id="eye-r" cx="111" cy="85" r="3.5" fill="#111"/>
+          <!-- Eye shine -->
+          <circle cx="93" cy="83" r="1.2" fill="white"/>
+          <circle cx="113" cy="83" r="1.2" fill="white"/>
+          <!-- Beak -->
+          <polygon id="beak" points="100,96 92,104 108,104" fill="#f5a623"/>
+          <!-- Wings -->
+          <ellipse cx="47" cy="162" rx="20" ry="46" fill="#111" transform="rotate(-10,47,162)"/>
+          <ellipse cx="153" cy="162" rx="20" ry="46" fill="#111" transform="rotate(10,153,162)"/>
+          <!-- Feet -->
+          <ellipse cx="83" cy="234" rx="18" ry="8" fill="#f5a623"/>
+          <ellipse cx="117" cy="234" rx="18" ry="8" fill="#f5a623"/>
+          <!-- Scarf decoration (cute) -->
+          <rect id="scarf" x="64" y="118" width="72" height="14" rx="7" fill="#e74c3c" opacity="0.9"/>
+          <circle cx="75" cy="125" r="5" fill="#c0392b"/>
+          <circle cx="88" cy="125" r="5" fill="#c0392b"/>
+          <circle cx="101" cy="125" r="5" fill="#c0392b"/>
+          <!-- Cheek blush -->
+          <ellipse cx="81" cy="97" rx="8" ry="5" fill="#ffb3c6" opacity="0.6"/>
+          <ellipse cx="119" cy="97" rx="8" ry="5" fill="#ffb3c6" opacity="0.6"/>
+        </svg>
+        <div class="penguin-name">❄️ Pebble ❄️</div>
+      </div>
+
+      <!-- Blubber meter -->
+      <div class="blubber-meter-wrap">
+        <div class="meter-label">🧊 Blubber Level</div>
+        <div class="meter-bar-bg">
+          <div class="meter-bar" id="meter-bar" style="width:0%"></div>
+        </div>
+        <div class="meter-emojis" id="meter-emojis">❄️❄️❄️❄️❄️</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:4px;" id="meter-text">0 / 10 fish needed</div>
+      </div>
+
+    </div>
+
+    <!-- Right panel -->
+    <div class="right-panel">
+
+      <!-- Stats -->
+      <div class="status-panel">
+        <div class="label">🐟 Fish Fed</div>
+        <div class="value" id="fish-count">0</div>
+        <div class="unit">fish</div>
+      </div>
+
+      <!-- Fish bucket -->
+      <div class="fish-bucket">
+        <h3>🪣 Fish Bucket</h3>
+        <div class="fish-grid" id="fish-grid"></div>
+        <div class="fish-counter" id="fish-counter">15 fish available</div>
+      </div>
+
+      <!-- Info card -->
+      <div class="info-card">
+        <h4>🧠 Fun Fact!</h4>
+        <span id="fun-fact-text">Penguins eat lots of fish before winter so their blubber (fat) layer keeps them warm when food is scarce. Drag fish to Pebble to help!</span>
+      </div>
+
+      <!-- Buttons -->
+      <div class="btn-row">
+        <button class="btn btn-reset" onclick="resetGame()">🔄 Reset</button>
+        <button class="btn btn-winter" id="winter-btn" onclick="checkWinter()" disabled>
+          ❄️ Start Winter!
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────
+// Constants & State
+// ─────────────────────────────────────────
+const TOTAL_FISH = 15;
+const FISH_NEEDED_MIN = 7;   // too thin
+const FISH_NEEDED_OK  = 10;  // just right
+const FISH_NEEDED_MAX = 13;  // maximum (overfed risk)
+
+const FISH_EMOJIS = ['🐟','🐠','🐡','🦈','🐬'];
+const FACTS = [
+  "Emperor penguins can gain up to 30% of their body weight in blubber before winter!",
+  "Blubber is a thick layer of fat under the skin that works like a cozy jacket!",
+  "Penguins huddle together in winter storms to stay warm — teamwork keeps them cozy!",
+  "A penguin's blubber can be 1–3 cm thick — that's thicker than your thumb!",
+  "Baby penguins are born with fluffy feathers and rely on parents for warmth!",
+  "Penguins can go 2–4 months without eating during winter thanks to stored blubber!"
+];
+
+let fishFed = 0;
+let dragItem = null;
+let ghostEl = null;
+
+const speeches = {
+  0:  "Drag fish onto me to build my blubber! 🐟",
+  1:  "Yummy! Keep going! 😋",
+  3:  "I can feel the blubber growing! 🎉",
+  5:  "Getting warmer... literally! 🔥",
+  7:  "I think I might be ready... almost! 🤔",
+  10: "I feel SO warm and ready! Hit Start Winter! ❄️",
+  13: "Okay okay, I'm pretty chubby now! 😅",
+  15: "I can barely waddle! 🐧💨"
+};
+
+// ─────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────
+function init() {
+  buildStars();
+  buildFishGrid();
+  startSnow();
+  randomFact();
+  setInterval(randomFact, 12000);
+}
+
+function buildStars() {
+  const container = document.getElementById('stars-bg');
+  container.innerHTML = '';
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const size = Math.random() * 2.5 + 0.5;
+    s.style.cssText = `
+      left: ${Math.random()*100}%;
+      top: ${Math.random()*100}%;
+      width: ${size}px; height: ${size}px;
+      animation-delay: ${Math.random()*3}s;
+      animation-duration: ${1.5+Math.random()*2}s;
+    `;
+    container.appendChild(s);
+  }
+}
+
+function buildFishGrid() {
+  const grid = document.getElementById('fish-grid');
+  grid.innerHTML = '';
+  for (let i = 0; i < TOTAL_FISH; i++) {
+    const emoji = FISH_EMOJIS[i % FISH_EMOJIS.length];
+    const item = document.createElement('div');
+    item.className = 'fish-item';
+    item.textContent = emoji;
+    item.dataset.id = i;
+    item.dataset.emoji = emoji;
+    item.draggable = true;
+
+    // Drag events
+    item.addEventListener('dragstart', onFishDragStart);
+    item.addEventListener('dragend',   onFishDragEnd);
+
+    // Touch events
+    item.addEventListener('touchstart', onTouchStart, {passive: false});
+    item.addEventListener('touchmove',  onTouchMove,  {passive: false});
+    item.addEventListener('touchend',   onTouchEnd,   {passive: false});
+
+    grid.appendChild(item);
+  }
+  updateCounter();
+}
+
+function randomFact() {
+  document.getElementById('fun-fact-text').textContent =
+    FACTS[Math.floor(Math.random() * FACTS.length)];
+}
+
+// ─────────────────────────────────────────
+// Drag & Drop (Desktop)
+// ─────────────────────────────────────────
+function onFishDragStart(e) {
+  if (this.classList.contains('used')) { e.preventDefault(); return; }
+  dragItem = this;
+  this.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData('text/plain', this.dataset.id);
+  // Custom ghost
+  const ghost = document.createElement('div');
+  ghost.textContent = this.dataset.emoji;
+  ghost.style.cssText = 'position:fixed;top:-100px;left:-100px;font-size:36px;pointer-events:none;z-index:9999;';
+  document.body.appendChild(ghost);
+  e.dataTransfer.setDragImage(ghost, 18, 18);
+  setTimeout(() => document.body.removeChild(ghost), 0);
+}
+
+function onFishDragEnd(e) {
+  this.classList.remove('dragging');
+  dragItem = null;
+  document.getElementById('drop-zone').classList.remove('active');
+}
+
+function onDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  document.getElementById('drop-zone').classList.add('active');
+}
+
+function onDragLeave(e) {
+  document.getElementById('drop-zone').classList.remove('active');
+}
+
+function onDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('active');
+  const id = parseInt(e.dataTransfer.getData('text/plain'));
+  const item = document.querySelector(`.fish-item[data-id="${id}"]`);
+  if (item && !item.classList.contains('used')) {
+    feedFish(item, e.clientX, e.clientY);
+  }
+}
+
+// ─────────────────────────────────────────
+// Touch Drag (Mobile)
+// ─────────────────────────────────────────
+let touchFishItem = null;
+let touchGhost    = null;
+
+function onTouchStart(e) {
+  if (this.classList.contains('used')) return;
+  e.preventDefault();
+  touchFishItem = this;
+  const touch = e.touches[0];
+
+  touchGhost = document.createElement('div');
+  touchGhost.textContent = this.dataset.emoji;
+  touchGhost.style.cssText = `
+    position:fixed; font-size:38px; pointer-events:none; z-index:9999;
+    transform:translate(-50%,-50%) scale(1.3);
+    left:${touch.clientX}px; top:${touch.clientY}px;
+    filter:drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+  `;
+  document.body.appendChild(touchGhost);
+  document.getElementById('drop-zone').classList.add('active');
+}
+
+function onTouchMove(e) {
+  if (!touchGhost) return;
+  e.preventDefault();
+  const touch = e.touches[0];
+  touchGhost.style.left = touch.clientX + 'px';
+  touchGhost.style.top  = touch.clientY + 'px';
+}
+
+function onTouchEnd(e) {
+  if (!touchFishItem || !touchGhost) return;
+  e.preventDefault();
+  const touch = e.changedTouches[0];
+  document.body.removeChild(touchGhost);
+  touchGhost = null;
+  document.getElementById('drop-zone').classList.remove('active');
+
+  // Check if dropped on penguin
+  const peng = document.getElementById('penguin-drop-target');
+  const rect  = peng.getBoundingClientRect();
+  if (touch.clientX >= rect.left && touch.clientX <= rect.right &&
+      touch.clientY >= rect.top  && touch.clientY <= rect.bottom) {
+    if (!touchFishItem.classList.contains('used')) {
+      feedFish(touchFishItem, touch.clientX, touch.clientY);
+    }
+  }
+  touchFishItem = null;
+}
+
+// ─────────────────────────────────────────
+// Core: Feed Fish
+// ─────────────────────────────────────────
+function feedFish(item, cx, cy) {
+  item.classList.add('used');
+  fishFed++;
+
+  // Fly animation
+  spawnFlyFish(item.dataset.emoji, cx, cy);
+
+  // Update UI
+  updateBlubberVisuals();
+  updateCounter();
+  updateSpeech();
+  updateWinterButton();
+
+  // Bounce penguin
+  bouncePenguin();
+
+  // Score display
+  document.getElementById('fish-count').textContent = fishFed;
+}
+
+function spawnFlyFish(emoji, startX, startY) {
+  const pengRect = document.getElementById('penguin-svg').getBoundingClientRect();
+  const tx = (pengRect.left + pengRect.width/2) - startX;
+  const ty = (pengRect.top  + pengRect.height/2) - startY;
+
+  const el = document.createElement('div');
+  el.className = 'fish-fly-anim';
+  el.textContent = emoji;
+  el.style.cssText = `left:${startX}px;top:${startY}px;--tx:${tx}px;--ty:${ty}px;`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 650);
+}
+
+function bouncePenguin() {
+  const container = document.querySelector('.penguin-container');
+  container.style.transform = 'scale(1.08) rotate(-3deg)';
+  setTimeout(() => container.style.transform = '', 250);
+}
+
+// ─────────────────────────────────────────
+// Visuals
+// ─────────────────────────────────────────
+function updateBlubberVisuals() {
+  const pct = Math.min(fishFed / FISH_NEEDED_OK, 1);
+  const overPct = fishFed > FISH_NEEDED_OK ? (fishFed - FISH_NEEDED_OK) / (TOTAL_FISH - FISH_NEEDED_OK) : 0;
+
+  // Meter bar
+  const barPct = Math.min((fishFed / TOTAL_FISH) * 100, 100);
+  const bar = document.getElementById('meter-bar');
+  bar.style.width = barPct + '%';
+
+  // Bar color
+  if (fishFed < FISH_NEEDED_MIN) {
+    bar.style.background = 'linear-gradient(90deg, #74c0fc, #228be6)';
+  } else if (fishFed <= FISH_NEEDED_OK) {
+    bar.style.background = 'linear-gradient(90deg, #63e6be, #20c997)';
+  } else if (fishFed <= FISH_NEEDED_MAX) {
+    bar.style.background = 'linear-gradient(90deg, #ffd43b, #f59f00)';
+  } else {
+    bar.style.background = 'linear-gradient(90deg, #ff8787, #fa5252)';
+  }
+
+  // Meter text
+  const remaining = Math.max(FISH_NEEDED_OK - fishFed, 0);
+  document.getElementById('meter-text').textContent =
+    fishFed >= FISH_NEEDED_OK
+      ? '✅ Enough blubber!'
+      : `${fishFed} / ${FISH_NEEDED_OK} fish needed`;
+
+  // Emoji row
+  const filled  = Math.min(Math.round((fishFed / FISH_NEEDED_OK) * 5), 5);
+  const emojis  = '🟡'.repeat(filled) + '❄️'.repeat(5 - filled);
+  document.getElementById('meter-emojis').textContent = emojis;
+
+  // Tummy color on SVG
+  const tummy = document.getElementById('tummy');
+  const r = Math.round(248 - pct * 30 + overPct * 30);
+  const g = Math.round(248 - pct * 80);
+  const b = Math.round(248 - pct * 200);
+  tummy.style.fill = `rgb(${r},${g},${b})`;
+
+  // Blubber layer glow on SVG
+  const layer = document.getElementById('blubber-layer');
+  const radius = pct * 38;
+  layer.setAttribute('rx', radius);
+  layer.setAttribute('ry', radius * 1.4);
+  const alpha = pct * 0.35;
+  layer.setAttribute('fill', `rgba(255,200,50,${alpha})`);
+
+  // CSS glow
+  const glow = document.getElementById('blubber-glow');
+  const glowSize = pct * 100;
+  glow.style.width  = glowSize + 'px';
+  glow.style.height = glowSize + 'px';
+  glow.style.opacity = pct * 0.7;
+
+  // Happy animation when full
+  const pengContainer = document.querySelector('.penguin-container');
+  if (fishFed >= FISH_NEEDED_OK) {
+    pengContainer.classList.add('penguin-happy');
+  } else {
+    pengContainer.classList.remove('penguin-happy');
+  }
+}
+
+function updateCounter() {
+  const remaining = TOTAL_FISH - fishFed;
+  document.getElementById('fish-counter').textContent =
+    remaining > 0 ? `${remaining} fish left` : 'No more fish!';
+}
+
+function updateSpeech() {
+  const bubble = document.getElementById('speech-bubble');
+  // Find the highest speech key <= fishFed
+  const keys = Object.keys(speeches).map(Number).sort((a,b)=>a-b);
+  let msg = speeches[0];
+  for (const k of keys) {
+    if (fishFed >= k) msg = speeches[k];
+  }
+  bubble.textContent = msg;
+  bubble.style.transform = 'scale(1.05)';
+  setTimeout(() => bubble.style.transform = '', 300);
+}
+
+function updateWinterButton() {
+  const btn = document.getElementById('winter-btn');
+  btn.disabled = fishFed < FISH_NEEDED_MIN;
+  if (fishFed >= FISH_NEEDED_OK) {
+    btn.style.background = 'linear-gradient(135deg, #63e6be, #20c997)';
+    btn.textContent = '❄️ Start Winter!';
+  } else if (fishFed >= FISH_NEEDED_MIN) {
+    btn.style.background = 'linear-gradient(135deg, #ffd43b, #f59f00)';
+    btn.textContent = '⚠️ Start Winter?';
+  }
+}
+
+// ─────────────────────────────────────────
+// Winter Check (Result)
+// ─────────────────────────────────────────
+function checkWinter() {
+  let emoji, title, msg, fact;
+
+  if (fishFed < FISH_NEEDED_MIN) {
+    // Too thin (shouldn't happen, button disabled)
+    emoji = '🥶'; title = 'Too Thin!';
+    msg = "Pebble doesn't have enough blubber. It's going to be a cold, tough winter...";
+    fact = '🧊 Penguins need LOTS of blubber to survive months without eating. Try feeding more fish!';
+  } else if (fishFed < FISH_NEEDED_OK) {
+    // Borderline
+    emoji = '😬'; title = 'Barely Enough!';
+    msg = `Pebble ate ${fishFed} fish and has some blubber — but winter might be tricky! Next time, try to reach ${FISH_NEEDED_OK} fish.`;
+    fact = '❄️ More blubber = more warmth! Penguins with thicker blubber survive longer storms.';
+  } else if (fishFed <= FISH_NEEDED_MAX) {
+    // Just right!
+    emoji = '🎉'; title = 'Perfect Blubber!';
+    msg = `Amazing! Pebble ate ${fishFed} fish and built the perfect blubber layer. Pebble will stay warm and cozy all winter!`;
+    fact = '🐧 Real penguins can double their weight in fat before winter — incredible eating machines!';
+  } else {
+    // Overfed
+    emoji = '😅'; title = 'A Bit TOO Chubby!';
+    msg = `Pebble ate ${fishFed} fish — wow! Pebble is definitely warm, but also can barely waddle! ${FISH_NEEDED_OK}–${FISH_NEEDED_MAX} fish is just right.`;
+    fact = '🐟 Penguins are expert self-regulators — they know just how much to eat before winter!';
+  }
+
+  document.getElementById('result-emoji').textContent = emoji;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-msg').textContent   = msg;
+  document.getElementById('result-fact').textContent  = fact;
+  document.getElementById('result-overlay').classList.add('show');
+
+  // Celebrate!
+  if (fishFed >= FISH_NEEDED_OK && fishFed <= FISH_NEEDED_MAX) {
+    confettiBurst();
+  }
+}
+
+function closeResult() {
+  document.getElementById('result-overlay').classList.remove('show');
+  resetGame();
+}
+
+// ─────────────────────────────────────────
+// Reset
+// ─────────────────────────────────────────
+function resetGame() {
+  fishFed = 0;
+  document.getElementById('fish-count').textContent = '0';
+  document.getElementById('speech-bubble').textContent = 'Drag fish onto me to build my blubber! 🐟';
+
+  // Reset SVG
+  document.getElementById('tummy').style.fill = '#f8f8f8';
+  document.getElementById('blubber-layer').setAttribute('rx', 0);
+  document.getElementById('blubber-layer').setAttribute('ry', 0);
+  document.getElementById('blubber-layer').setAttribute('fill', 'rgba(255,200,50,0)');
+
+  // Reset glow
+  const glow = document.getElementById('blubber-glow');
+  glow.style.width  = '0px';
+  glow.style.height = '0px';
+  glow.style.opacity = '0';
+
+  // Reset meter
+  document.getElementById('meter-bar').style.width = '0%';
+  document.getElementById('meter-bar').style.background = 'linear-gradient(90deg, #74c0fc, #228be6)';
+  document.getElementById('meter-emojis').textContent = '❄️❄️❄️❄️❄️';
+  document.getElementById('meter-text').textContent   = '0 / 10 fish needed';
+
+  // Reset button
+  const btn = document.getElementById('winter-btn');
+  btn.disabled = true;
+  btn.style.background = '';
+  btn.textContent = '❄️ Start Winter!';
+
+  // Remove happy class
+  document.querySelector('.penguin-container').classList.remove('penguin-happy');
+
+  // Rebuild fish
+  buildFishGrid();
+
+  // New fact
+  randomFact();
+}
+
+// ─────────────────────────────────────────
+// Snow
+// ─────────────────────────────────────────
+function startSnow() {
+  setInterval(() => {
+    const flake = document.createElement('div');
+    flake.className = 'snowflake';
+    flake.textContent = '❄';
+    flake.style.cssText = `
+      left: ${Math.random()*100}vw;
+      top: -30px;
+      font-size: ${8 + Math.random()*14}px;
+      opacity: ${0.3 + Math.random()*0.5};
+      animation-duration: ${4 + Math.random()*6}s;
+    `;
+    document.body.appendChild(flake);
+    setTimeout(() => flake.remove(), 11000);
+  }, 600);
+}
+
+// ─────────────────────────────────────────
+// Confetti
+// ─────────────────────────────────────────
+function confettiBurst() {
+  const colors = ['🎊','🎉','⭐','✨','🌟','❄️','🐟'];
+  for (let i = 0; i < 24; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.style.cssText = `
+        position:fixed;
+        left:${20+Math.random()*60}vw;
+        top:${10+Math.random()*40}vh;
+        font-size:${18+Math.random()*20}px;
+        pointer-events:none;
+        z-index:200;
+        animation: fall ${1+Math.random()*2}s ease forwards;
+      `;
+      el.textContent = colors[Math.floor(Math.random()*colors.length)];
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }, i * 60);
+  }
+}
+
+// ─────────────────────────────────────────
+// Boot
+// ─────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
